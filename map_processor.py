@@ -23,12 +23,12 @@ def fetch_nasa_trek_dem(width, height):
     span = (width / 50.0) * 2.0
     bbox = f"{lon},{lat},{lon+span},{lat+span}"
     
-    # NASA Apollo/LROC WMS endpoint
-    # lroc_color_dem katmanı (layer) Lunar yüzey yükselti haritasını ifade eder
+    # USGS Planetary Maps LOLA DEM WMS endpoint
+    # LOLA_bw katmanı (layer) Lunar Orbiter Laser Altimeter yükselti haritasını ifade eder
     url = (
-        f"https://wms.lroc.asu.edu/cgi-bin/wms?"
+        f"https://planetarymaps.usgs.gov/cgi-bin/mapserv?map=/maps/earth/moon_simp_cyl.map&"
         f"SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&"
-        f"LAYERS=lroc_color_dem&BBOX={bbox}&"
+        f"LAYERS=LOLA_bw&SRS=EPSG:4326&BBOX={bbox}&"
         f"WIDTH={width}&HEIGHT={height}&FORMAT=image/jpeg"
     )
     

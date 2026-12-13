@@ -9,13 +9,16 @@ def heuristic(a, b):
 
 def calculate_cost(cell):
     w_d = 1.0 # Mesafe ağırlığı (1 hücre)
-    w_s = 5.0 # Eğim ağırlığı (Slope)
+    w_s = 5.0 # Doğrusal eğim ağırlığı
+    w_s_exp = 15.0 # Üstel (Parabolik) eğim ağırlığı - Gerçek DEM yokuşları için
     w_r = 3.0 # Pürüzlülük ağırlığı (Roughness)
     w_sink = 10.0 # Batma (Sinkage) risk ağırlığı
     
-    # C = Sum(Distance * w_d) + (Slope * w_s) + (Roughness * w_r)
+    # Gerçek DEM verisindeki krater ve tepe yamaçlarını daha sert cezalandırmak için eksponansiyel slope
+    slope_penalty = (cell['slope'] * w_s) + ((cell['slope'] ** 2) * w_s_exp)
+    
     sinkage = calculate_sinkage(cell)
-    cost = (w_d) + (cell['slope'] * w_s) + (cell['roughness'] * w_r) + (cell['crater'] * 10) + (cell['rock'] * 8) + (sinkage * w_sink)
+    cost = w_d + slope_penalty + (cell['roughness'] * w_r) + (cell['crater'] * 10) + (cell['rock'] * 8) + (sinkage * w_sink)
     return cost
 
 def calculate_sinkage(cell):
@@ -107,13 +110,16 @@ def plan_path(map_data, start, goal, algo='astar'):
                         if cos_theta < 0.0:
                             move_cost *= 4.0
                             
-                    # YPA (Yapay Potansiyel Alanlar) İtici Gücü: Engellere çok yakın hücrelere ekstra ceza (Repulsive force)
+                    # YPA (Yapay Potansiyel Alanlar) İtici Gücü: Gerçek DEM için Genişletilmiş 5x5 Engel Çemberi
                     repulsive_cost = 0
-                    for ox in range(nx-1, nx+2):
-                        for oy in range(ny-1, ny+2):
+                    for ox in range(nx-2, nx+3):
+                        for oy in range(ny-2, ny+3):
                             if 0 <= ox < width and 0 <= oy < height:
                                 if grid[oy][ox]['is_obstacle']:
-                                    repulsive_cost += 10.0 # Engel çevresinden kaçınma
+                                    dist = math.sqrt((ox-nx)**2 + (oy-ny)**2)
+                                    if dist < 0.1: dist = 0.1
+                                    # Cisme ne kadar yakınsa ceza o kadar artar (Logaritmik / Ters orantılı)
+                                    repulsive_cost += (15.0 / dist) 
                     move_cost += repulsive_cost
                             
                 new_cost = cost_so_far[current_state] + move_cost
@@ -185,12 +191,15 @@ def fallback_plan_path(map_data, start, goal, algo):
                         if cos_theta < 0.9: move_cost *= 2.0 
                         if cos_theta < 0.0: move_cost *= 4.0
                             
+                    # YPA Fallback
                     repulsive_cost = 0
-                    for ox in range(nx-1, nx+2):
-                        for oy in range(ny-1, ny+2):
+                    for ox in range(nx-2, nx+3):
+                        for oy in range(ny-2, ny+3):
                             if 0 <= ox < width and 0 <= oy < height:
                                 if grid[oy][ox]['is_obstacle']:
-                                    repulsive_cost += 10.0
+                                    dist = math.sqrt((ox-nx)**2 + (oy-ny)**2)
+                                    if dist < 0.1: dist = 0.1
+                                    repulsive_cost += (15.0 / dist)
                     move_cost += repulsive_cost
                             
                 new_cost = cost_so_far[current_state] + move_cost

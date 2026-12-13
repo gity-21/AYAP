@@ -25,10 +25,15 @@ def get_map():
 @app.route('/api/plan', methods=['POST'])
 def plan():
     global current_map
+    data = request.json or {}
+    
+    # Frontend'den gelen gerçek 3D dünya haritasını kullan
+    if 'custom_map' in data:
+        current_map = data['custom_map']
+    
     if not current_map:
         return jsonify({"error": "Map not initialized"}), 400
         
-    data = request.json or {}
     start = data.get('start')
     goal = data.get('goal')
     

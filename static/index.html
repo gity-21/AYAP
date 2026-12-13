@@ -1,135 +1,210 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="tr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AYAP | Otonom Rota Optimizasyonu</title>
-    <!-- Modern and Technical Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>G İ T Y — Ay Yüzeyi Otonom Keşif Simülasyonu</title>
+<meta name="description" content="Ay yüzeyi otonom keşif aracı simülasyonu. 1/6 g, deforme olabilen regolit, yer altı radarı ve tam otonom navigasyon." />
+<meta name="theme-color" content="#05060a" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='13' fill='%23cfc6b8'/><circle cx='11' cy='12' r='3.4' fill='%23a79c8c'/><circle cx='20' cy='19' r='4.6' fill='%23a79c8c'/><circle cx='22' cy='9' r='2' fill='%23a79c8c'/></svg>" />
+<!-- ?v= is a cache buster: GitHub Pages serves assets with max-age=600, so a
+     returning player keeps the old layout for ten minutes after a deploy.
+     Bump this whenever styles.css changes in a way players must see. -->
+<link rel="stylesheet" href="src/ui/styles.css?v=4" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/examples/jsm/"
+  }
+}
+</script>
 </head>
 <body>
-    <div class="hologram-overlay"></div>
-    <div class="dashboard">
-        <!-- HEADER -->
-        <header class="top-nav">
-            <div class="brand">
-                <i class="fa-solid fa-satellite-dish"></i>
-                <h1>AYAP</h1>
-            </div>
-            <div class="top-telemetry">
-                <div class="mini-telemetry">
-                    <span class="t-label">SENSÖR <span id="active-sensor" class="glow-text" style="color:#10b981; margin-left:5px;">STEREO_VISION</span></span>
-                    <span class="t-val-small" style="color:#facc15">STAB: <span id="ekf-var">0.02</span></span>
-                </div>
-                <div class="mini-telemetry">
-                    <span class="t-label">MESAFE</span>
-                    <span class="t-val-small"><span class="temp-dist glow-text">0</span>m</span>
-                </div>
-                <div class="mini-telemetry">
-                    <span class="t-label">SINKAGE</span>
-                    <span class="t-val-small"><span id="sinkage-val" class="glow-text">0.05</span>m</span>
-                </div>
-                <div class="mini-telemetry" id="risk-alert">
-                    <span class="t-label">DURUM</span>
-                    <span class="t-val-small risk-max glow-text" style="color:#10b981">NOMİNAL</span>
-                </div>
-            </div>
-        </header>
 
-        <div class="grid-layout">
-            <!-- LEFT: CONTROLS & PARAMS -->
-            <aside class="glass-panel cmd-panel">
-                <h2 class="panel-title"><i class="fa-solid fa-terminal"></i> KONTROL MERKEZİ</h2>
-                <div class="panel-content">
-                    <div class="input-group">
-                        <label>ALGORİTMA MİMARİSİ</label>
-                        <select id="algo-select" class="cyber-input">
-                            <option value="dlite">D* Lite (Dynamic & Risk-Aware)</option>
-                            <option value="astar">A* (Static Fallback)</option>
-                        </select>
-                    </div>
-                    
-                    <div class="input-group">
-                        <label>HARİTA BOYUTU (ÇÖZÜNÜRLÜK)</label>
-                        <input type="number" id="map-size" value="50" min="20" max="150" class="cyber-input" style="width: 100%;">
-                    </div>
-                    
-                    <div class="coords-grid">
-                        <div class="input-group">
-                            <label>START COORD (X/Y)</label>
-                            <div class="flex-row">
-                                <input type="number" id="start-x" value="2" min="0" max="49" class="cyber-input">
-                                <input type="number" id="start-y" value="2" min="0" max="49" class="cyber-input">
-                            </div>
-                        </div>
-                        <div class="input-group">
-                            <label>TARGET COORD (X/Y)</label>
-                            <div class="flex-row">
-                                <input type="number" id="goal-x" value="45" min="0" max="49" class="cyber-input">
-                                <input type="number" id="goal-y" value="45" min="0" max="49" class="cyber-input">
-                            </div>
-                        </div>
-                    </div>
+<canvas id="stage" aria-label="Game viewport"></canvas>
 
-                    <div class="toggle-switch">
-                        <input type="checkbox" id="dynamic-replanning" checked>
-                        <label for="dynamic-replanning" class="toggle-label"></label>
-                        <span class="toggle-text">Otonom Replanning</span>
-                    </div>
-
-                    <div class="action-buttons">
-                        <button id="generate-map-btn" class="btn btn-outline"><i class="fa-solid fa-satellite"></i> YENİ DEM VERİSİ AL</button>
-                        <button id="plan-route-btn" class="btn btn-primary"><i class="fa-solid fa-route"></i> ROTA HESAPLA</button>
-                        <button id="start-sim-btn" class="btn btn-glow"><i class="fa-solid fa-power-off"></i> SİMÜLASYONU BAŞLAT</button>
-                    </div>
-                </div>
-            </aside>
-
-            <!-- MIDDLE: MAP -->
-            <main class="glass-panel map-view">
-                <div class="map-header">
-                    <div></div>
-                    <div class="legend">
-                        <span><i class="box flat"></i> Düz Zemin</span>
-                        <span><i class="box slope"></i> Yüksek Eğim</span>
-                        <span><i class="box crater"></i> Krater Merkezi</span>
-                        <span><i class="box hazard"></i> Kaya/Engel</span>
-                        <button id="toggle-3d-btn" class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.7rem; margin-left: 10px;">3D WEBGL GÖRÜNÜM</button>
-                    </div>
-                </div>
-                <div class="map-canvas-wrapper" id="map-wrapper" style="position: relative;">
-                    <!-- 2D Canvas -->
-                    <canvas id="lunar-map" width="800" height="800" style="position:absolute; top:0; left:0; width:100%; height:100%; object-fit:contain;"></canvas>
-                    <!-- 3D Container (hidden by default) -->
-                    <div id="threejs-container" style="position:absolute; top:0; left:0; width:100%; height:100%; display:none;"></div>
-                </div>
-            </main>
-
-
-            <!-- BOTTOM: VISION -->
-            <div class="glass-panel vision-panel">
-                <h2 class="panel-title"><i class="fa-solid fa-camera"></i> SENSÖR FÜZYONU & DATA FUSION (PERCEPTION)</h2>
-                <div class="vision-container">
-                    <div class="cam-box">
-                        <canvas id="vision-canvas" width="600" height="200"></canvas>
-                        <div class="cam-ui">
-                            <span class="rec">IQI: <span id="iqi-val">1.0</span></span>
-                            <div class="crosshair center"></div>
-                            <div class="corner tl"></div><div class="corner tr"></div>
-                            <div class="corner bl"></div><div class="corner br"></div>
-                        </div>
-                    </div>
-                    <div class="terminal-logs" id="vision-logs">
-                        <div><span class="time">[SYS]</span> Vision kernel yüklendi...</div>
-                    </div>
-                </div>
-            </div>
-        </div>
+<!-- ============ BOOT / LOADING ============ -->
+<div id="boot" class="overlay boot">
+  <div class="boot-inner">
+    <div class="crest" aria-hidden="true">
+      <svg viewBox="0 0 120 120" width="88" height="88">
+        <circle cx="60" cy="60" r="52" fill="none" stroke="currentColor" stroke-width="1" opacity=".35"/>
+        <circle cx="60" cy="60" r="40" fill="none" stroke="currentColor" stroke-width="1" opacity=".55"/>
+        <path d="M60 8 v14 M60 98 v14 M8 60 h14 M98 60 h14" stroke="currentColor" stroke-width="1" opacity=".6"/>
+        <circle cx="60" cy="60" r="26" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <circle cx="49" cy="52" r="6" fill="currentColor" opacity=".28"/>
+        <circle cx="69" cy="68" r="8.5" fill="currentColor" opacity=".28"/>
+        <circle cx="72" cy="47" r="3.5" fill="currentColor" opacity=".28"/>
+      </svg>
     </div>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-    <script src="main.js"></script>
+    <h1 class="title">G İ T Y</h1>
+    <p class="subtitle">Ay Yüzeyi Otonom Keşif Simülasyonu</p>
+    <div class="loadbar"><i id="loadfill"></i></div>
+    <p class="loadtext" id="loadtext">telemetri bağlantısı kuruluyor…</p>
+    <p class="legal">GİTY · AY ARAŞTIRMA PROGRAMI · OTONOM KEŞİF ARACI</p>
+  </div>
+</div>
+
+<!-- ============ MAIN MENU ============ -->
+<div id="menu" class="overlay menu hidden">
+  <div class="menu-grid">
+    <div class="menu-left">
+      <h1 class="title big">G İ T Y</h1>
+      <p class="subtitle">Ay Yüzeyi Otonom Keşif Simülasyonu</p>
+      <div class="brief" id="menuBrief"></div>
+      <div class="menu-actions">
+        <button class="btn primary" id="btnPlay">GÖREVİ BAŞLAT</button>
+        <button class="btn" id="btnContinue" hidden>GÖREVE DEVAM ET</button>
+        <button class="btn ghost" id="btnFreeRoam">SERBEST KEŞİF</button>
+        <button class="btn ghost" id="btnControls">KONTROLLER</button>
+        <button class="btn ghost" id="btnSettings">SİSTEMLER</button>
+      </div>
+      <p class="hint">WebGL2 · GPU hızlandırmalı · kulaklık önerilir</p>
+    </div>
+    <div class="menu-right">
+      <div class="dossier">
+        <div class="dossier-row"><span>OPERASYON</span><b>ANAXAGORAS</b></div>
+        <div class="dossier-row"><span>GÖVDE</span><b>AY · UZAK YÜZ</b></div>
+        <div class="dossier-row"><span>YERÇEKİMİ</span><b>1.62 m/s²</b></div>
+        <div class="dossier-row"><span>ATMOSFER</span><b>YOK</b></div>
+        <div class="dossier-row"><span>YÜZEY SICAKLIĞI</span><b>−173 … +117 °C</b></div>
+        <div class="dossier-row"><span>SON TEMAS</span><b>G+214</b></div>
+        <div class="dossier-row alert"><span>DURUM</span><b>SESSİZ</b></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ HUD ============ -->
+<div id="hud" class="hud hidden">
+  <!-- ── row 1 ─────────────────────────────────────────────── -->
+  <div class="z-mission">
+    <section class="panel mission" id="missionBox">
+      <header><span id="missionTag">GÖREV 01</span></header>
+      <h3 id="missionName">SOĞUK BAŞLANGIÇ</h3>
+      <div class="mission-obj" id="missionObj">—</div>
+    </section>
+  </div>
+
+  <div class="z-compass"><canvas id="compass" width="660" height="42"></canvas></div>
+
+  <div class="z-clock">
+    <section class="panel clock">
+      <div class="row"><span>GÜNEŞ FAZI</span><b id="sunPhase">—</b></div>
+      <div class="row"><span>MET</span><b id="met">00:00:00</b></div>
+      <div class="row"><span>MESAFE · KIZAK</span><b id="rangeHome">—</b></div>
+    </section>
+  </div>
+
+  <!-- ── row 2 ─────────────────────────────────────────────── -->
+  <div class="z-log"><div class="logfeed" id="logfeed"></div></div>
+
+  <div class="z-rail">
+    <section class="panel map">
+      <header><span>ANAXAGORAS HAVZASI</span><b id="mapScale">400 m</b></header>
+      <canvas id="minimap" width="300" height="300" style="cursor: crosshair; pointer-events: auto;"></canvas>
+      <div class="auto-nav" style="pointer-events: auto;">
+        <header><span>OTONOM NAVİGASYON</span></header>
+        <div class="algo-seg" id="algoSegWrap">
+          <button class="algo-btn on" data-val="hybrid_astar">HYBRID A*</button>
+          <button class="algo-btn" data-val="astar">A*</button>
+          <button class="algo-btn" data-val="dlite">D* LITE</button>
+        </div>
+        <select id="algoSelect" style="display:none;">
+          <option value="hybrid_astar">HYBRID A*</option>
+          <option value="astar">A*</option>
+          <option value="dlite">D* LITE</option>
+        </select>
+        <div class="auto-status" id="autoStatus">Haritaya tıklayarak hedef belirleyin</div>
+        <button class="auto-go-btn" id="btnAutoDrive">OTONOM SÜRÜŞÜ BAŞLAT (O)</button>
+      </div>
+    </section>
+    <section class="panel" style="padding: 0; overflow: hidden;">
+      <header style="display:flex; justify-content:space-between; align-items:center;">
+        <span>ENGEL ALGILAMA</span>
+        <button id="btnViewSwap" class="btn" title="Görünüm takası: büyük ekran FPV, mini panel takip (V)" style="font-size:9px; padding:2px 8px; pointer-events:auto; cursor:pointer; background:rgba(111,227,245,0.15); border-color:#6fe3f5; color:#6fe3f5;">↔ GÖRÜNÜM (V)</button>
+      </header>
+      <canvas id="fpvCanvas" width="420" height="250" style="width: 100%; display: block; background: #0a0e14;"></canvas>
+    </section>
+    <section class="panel bay">
+      <header><span>NUMUNE BÖLMESİ</span><b id="bayCount">0/6</b></header>
+      <div class="baygrid" id="baygrid"></div>
+    </section>
+  </div>
+
+  <!-- ── row 3 ─────────────────────────────────────────────── -->
+  <div class="z-bottom">
+    <section class="panel sys">
+      <header><span>SİSTEMLER</span></header>
+      <div class="gauge" id="gBatt"><label>GÜÇ</label><b>100%</b><div class="bar"><i></i></div></div>
+      <div class="gauge" id="gHeat"><label>SICAKLIK</label><b>+18°</b><div class="bar"><i></i></div></div>
+      <div class="gauge" id="gHull"><label>BÜTÜNLÜK</label><b>100%</b><div class="bar"><i></i></div></div>
+      <div class="chips" id="sysChips"></div>
+    </section>
+
+    <section class="panel inst drive"><canvas id="speedo" width="150" height="150"></canvas></section>
+
+    <section class="panel inst wheels">
+      <header><span>TEKERLEK YÜK / KAYMA</span></header>
+      <canvas id="wheelmon" width="236" height="112"></canvas>
+    </section>
+
+    <section class="panel inst gpr">
+      <header><span>YER ALTI RADARI</span><b id="gprState">BEKLEMEDE</b></header>
+      <canvas id="gprscope" width="290" height="112"></canvas>
+    </section>
+  </div>
+
+  <!-- centre reticle / context prompt -->
+  <div class="reticle" id="reticle"></div>
+  <div class="prompt hidden" id="prompt"></div>
+
+  <!-- damage / discovery flashes -->
+  <div class="vig" id="vig"></div>
+  <div class="discovery hidden" id="discovery"><div class="d-kicker">YER ALTI SİNYALİ</div><div class="d-name"></div><div class="d-sub"></div></div>
+</div>
+
+<!-- ============ CODEX ============ -->
+<div id="codex" class="overlay sheet hidden">
+  <div class="panel-head"><h2>SAHA KODEKSİ</h2><button class="x" data-close="codex">ESC</button></div>
+  <div class="codex-body">
+    <ul class="codex-list" id="codexList"></ul>
+    <article class="codex-read" id="codexRead"><h3>BİR KAYIT SEÇİN</h3><p>Keşfedilen parçalar, numune analizleri ve telemetri verileri havzayı araştırdıkça burada görünecektir.</p></article>
+  </div>
+</div>
+
+<!-- ============ PAUSE / SETTINGS ============ -->
+<div id="pause" class="overlay sheet hidden">
+  <div class="panel-head"><h2 id="pauseTitle">SİSTEMLER</h2><button class="x" data-close="pause">ESC</button></div>
+  <div class="settings" id="settingsBody"></div>
+  <div class="panel-foot">
+    <button class="btn" id="btnResume">DEVAM ET</button>
+    <button class="btn ghost" id="btnCodexFromPause">KODEKS</button>
+    <button class="btn ghost" id="btnHelp">KONTROLLER</button>
+    <button class="btn ghost danger" id="btnAbort">MENÜYE DÖN</button>
+  </div>
+</div>
+
+<!-- ============ CONTROLS ============ -->
+<div id="help" class="overlay sheet hidden">
+  <div class="panel-head"><h2>ARAÇ KONTROL ŞEMASI</h2><button class="x" data-close="help">ESC</button></div>
+  <div class="keys" id="keysBody"></div>
+</div>
+
+<!-- ============ MISSION CARD ============ -->
+<div id="cardOverlay" class="overlay card hidden">
+  <div class="card-inner">
+    <div class="card-kicker" id="cardKicker">GÖREV 01</div>
+    <h2 class="card-title" id="cardTitle"></h2>
+    <p class="card-text" id="cardText"></p>
+    <div class="card-obj" id="cardObj"></div>
+    <button class="btn primary" id="cardGo">ANLAŞILDI</button>
+  </div>
+</div>
+
+<noscript><div class="overlay boot"><div class="boot-inner"><h1 class="title">G İ T Y</h1><p class="subtitle">JavaScript gereklidir.</p></div></div></noscript>
+
+<script type="module" src="src/main.js?v=9"></script>
 </body>
 </html>
